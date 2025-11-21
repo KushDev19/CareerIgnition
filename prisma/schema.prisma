@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile      Profile?
+  jobMatches   JobMatch[]
+  applications Application[]
+
+  @@map("users")
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  resumeUrl   String?
+  resumeText  String?
+  skills      String   // JSON array stored as string
+  domains     String   // JSON array stored as string
+  preferences String?  // JSON object stored as string
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Job {
+  id           String   @id @default(cuid())
+  title        String
+  company      String
+  description  String
+  url          String
+  location     String?
+  salary       String?
+  legalStatus  String?  // e.g., "US Citizen", "Any", "Visa Sponsored"
+  scrapedAt    DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  jobMatches   JobMatch[]
+  applications Application[]
+
+  @@index([scrapedAt])
+  @@index([company])
+  @@map("jobs")
+}
+
+model JobMatch {
+  id            String   @id @default(cuid())
+  userId        String
+  jobId         String
+  score         Float    // 0-100 matching score
+  reasoning     String?  // LLM explanation
+  matchedSkills String   // JSON array stored as string
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([score])
+  @@map("job_matches")
+}
+
+model Application {
+  id                String   @id @default(cuid())
+  userId            String
+  jobId             String
+  status            String   @default("pending") // pending, applied, rejected, interview, offer
+  tailoredResumeUrl String?
+  coverLetter       String?
+  appliedAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([status])
+  @@index([appliedAt])
+  @@map("applications")
+}
